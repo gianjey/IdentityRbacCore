@@ -1,0 +1,14 @@
+@model int
+@{
+    ViewData["Title"] = Model.ToString();
+    string message = Model switch
+    {
+        403 => "You do not have the privilege required to open this page.",
+        404 => "The page or the item you asked for does not exist.",
+        400 => "The request is not valid.",
+        _ => "The request could not be completed."
+    };
+}
+<h1 class="text-danger">@Model</h1>
+<p class="lead">@message</p>
+<p><a asp-controller="Home" asp-action="Index">Back to Home</a></p>

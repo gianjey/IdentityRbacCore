@@ -1,0 +1,18 @@
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+/* "Log off" e' un pulsante dentro un form: deve sembrare una voce del menu */
+.navbar .btn-link.nav-link {
+  text-decoration: none;
+}
+
+.validation-summary-valid {
+  display: none;
+}

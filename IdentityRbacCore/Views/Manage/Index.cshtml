@@ -1,0 +1,43 @@
+@model ApplicationUser
+@{
+    ViewData["Title"] = "Manage";
+    var groups = (List<string>)ViewData["Groups"]!;
+    var roles = (List<string>)ViewData["Roles"]!;
+}
+<h1>@ViewData["Title"].</h1>
+@if (!string.IsNullOrEmpty((string?)ViewData["StatusMessage"]))
+{
+    <p class="alert alert-success">@ViewData["StatusMessage"]</p>
+}
+<h2 class="h5">Your account</h2>
+<hr />
+<dl class="row">
+    <dt class="col-sm-3">Email</dt>
+    <dd class="col-sm-9">@Model.Email</dd>
+    <dt class="col-sm-3">Name</dt>
+    <dd class="col-sm-9">@Model.Name @Model.SurName</dd>
+    <dt class="col-sm-3">Password</dt>
+    <dd class="col-sm-9"><a asp-action="ChangePassword">Change your password</a></dd>
+    <dt class="col-sm-3">Groups</dt>
+    <dd class="col-sm-9">
+        @if (groups.Count == 0)
+        {
+            <span class="text-body-secondary">None</span>
+        }
+        @foreach (string group in groups)
+        {
+            <span class="badge text-bg-primary">@group</span>
+        }
+    </dd>
+    <dt class="col-sm-3">Privileges</dt>
+    <dd class="col-sm-9">
+        @if (roles.Count == 0)
+        {
+            <span class="text-body-secondary">None</span>
+        }
+        @foreach (string role in roles)
+        {
+            <span class="badge text-bg-secondary">@role</span>
+        }
+    </dd>
+</dl>

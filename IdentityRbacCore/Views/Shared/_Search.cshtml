@@ -1,0 +1,13 @@
+@model string
+@* Casella di ricerca degli elenchi. Il modello e' il nome del campo cercato. *@
+<form asp-action="Index" method="get" class="row g-2 mb-3">
+    <div class="col-auto">
+        <label for="SearchString" class="col-form-label">Find by @Model:</label>
+    </div>
+    <div class="col-auto">
+        <input id="SearchString" name="SearchString" type="text" class="form-control" value="@ViewData["CurrentFilter"]" />
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-outline-secondary">Search</button>
+    </div>
+</form>

@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "Confirm your email";
+}
+<h1>@ViewData["Title"].</h1>
+<p class="text-info-emphasis">Please check your email and confirm your email address.</p>
+@if (ViewData["Link"] != null)
+{
+    <p class="alert alert-warning">
+        Development only (no mail server configured): you can click this
+        <a href="@ViewData["Link"]">link</a> to confirm the email.
+    </p>
+}
