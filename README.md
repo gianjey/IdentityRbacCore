@@ -1,42 +1,58 @@
 # IdentityRbacCore
 
-Base per applicazioni ASP.NET Core MVC con accesso basato sui ruoli (RBAC): utenti, ruoli e privilegi gestiti con ASP.NET Core Identity ed Entity Framework Core su SQL Server.
+**English** | [Italiano](README.it.md)
 
-È la versione per .NET 10 e Bootstrap 5 di [Identity2Rbac](https://github.com/gianjey/Identity2Rbac) (ASP.NET MVC 5, .NET Framework).
+A base for ASP.NET Core MVC applications with role-based access control (RBAC): users, roles and privileges managed with ASP.NET Core Identity and Entity Framework Core on SQL Server.
 
-Un utente appartiene a uno o più **ruoli** (qui chiamati *gruppi*); ogni ruolo raccoglie dei **privilegi**; ogni azione di un controller dichiara quale privilegio serve per eseguirla.
+It is the version for .NET 10 and Bootstrap 5 of [Identity2Rbac](https://github.com/gianjey/Identity2Rbac) (ASP.NET MVC 5, .NET Framework).
 
-![Pagina iniziale](docs/img/home.png)
+The repository contains one web project: the pages to sign in and register, the user profile, the administration pages for privileges, groups and users, and an example table (`Articolo`, "article") whose pages are protected by privileges. It also contains a script that tests the running site.
 
-Il cuore del progetto è la pagina in cui si scelgono i privilegi concessi da un gruppo:
+A user belongs to one or more **roles** (called *groups* here); each role collects **privileges**; each controller action declares which privilege is needed to run it.
 
-![Modifica di un gruppo: si scelgono i privilegi che il gruppo concede](docs/img/gruppo-modifica.png)
+![Home page](docs/img/home.png)
 
-## Come sono chiamate le cose
+The heart of the project is the page where the privileges granted by a group are chosen:
 
-Identity conosce solo utenti e "role". Il progetto usa i role di Identity come privilegi e aggiunge sopra il livello dei gruppi:
+![Editing a group: choosing the privileges the group grants](docs/img/gruppo-modifica.png)
 
-| Concetto | Nel codice e nel database | Esempio |
+## The versions of this project
+
+The same application exists in five repositories.
+
+| Repository | Server | Interface |
 | --- | --- | --- |
-| Privilegio | Role di Identity, tabella `AspNetRoles` | `Articolo_Edit` |
-| Ruolo | Gruppo, tabella `ApplicationGroups` | `Redattori` |
-| Privilegi di un ruolo | `ApplicationGroupRoles` | `Redattori` → `Articolo_Read`, `Articolo_Create`, `Articolo_Edit` |
-| Ruoli di un utente | `ApplicationUserGroups` | Mario → `Redattori` |
-| Privilegi effettivi di un utente | `AspNetUserRoles`, calcolata dal programma | Mario → i tre privilegi sopra |
+| [Identity2Rbac](https://github.com/gianjey/Identity2Rbac) | ASP.NET MVC 5, .NET Framework 4.8 | Razor views, Bootstrap 3 |
+| **IdentityRbacCore** (this one) | ASP.NET Core MVC, .NET 10 | Razor views, Bootstrap 5 |
+| [IdentityRbacAngular](https://github.com/gianjey/IdentityRbacAngular) | ASP.NET Core minimal API, .NET 10 | Angular client, Bootstrap 5 |
+| [IdentityRbacReact](https://github.com/gianjey/IdentityRbacReact) | ASP.NET Core minimal API, .NET 10 | React client, Bootstrap 5 |
+| [IdentityRbacVue](https://github.com/gianjey/IdentityRbacVue) | ASP.NET Core minimal API, .NET 10 | Vue client, Bootstrap 5 |
 
-Le due tabelle di collegamento hanno la chiave esterna con cancellazione a cascata sia verso il gruppo sia verso il privilegio o l'utente: cancellando uno di questi il database toglie da solo i collegamenti.
+## How things are named
 
-## Come funziona
+Identity only knows users and "roles". The project uses Identity roles as privileges and adds the level of groups on top:
 
-1. L'amministratore crea i privilegi (`RolesAdmin`), li raggruppa in gruppi (`GroupsAdmin`) e assegna i gruppi agli utenti (`UsersAdmin`).
-2. A ogni modifica `ApplicationGroupManager` ricalcola i privilegi dell'utente come unione dei privilegi di tutti i suoi gruppi. I privilegi non si assegnano mai direttamente a un utente.
-3. I controller chiedono il privilegio con l'attributo `[Authorize(Roles = "...")]`:
+| Concept | In the code and in the database | Example |
+| --- | --- | --- |
+| Privilege | Identity role, table `AspNetRoles` | `Articolo_Edit` |
+| Role | Group, table `ApplicationGroups` | `Redattori` (editors) |
+| Privileges of a role | `ApplicationGroupRoles` | `Redattori` → `Articolo_Read`, `Articolo_Create`, `Articolo_Edit` |
+| Roles of a user | `ApplicationUserGroups` | Mario → `Redattori` |
+| Effective privileges of a user | `AspNetUserRoles`, computed by the program | Mario → the three privileges above |
+
+The two link tables have a foreign key with cascade delete both towards the group and towards the privilege or the user: when one of these is deleted the database removes the links by itself.
+
+## How it works
+
+1. The administrator creates the privileges (`RolesAdmin`), collects them in groups (`GroupsAdmin`) and assigns the groups to the users (`UsersAdmin`).
+2. At every change `ApplicationGroupManager` recomputes the privileges of the user as the union of the privileges of all the user's groups. Privileges are never assigned directly to a user.
+3. Controllers ask for the privilege with the `[Authorize(Roles = "...")]` attribute:
 
 ```csharp
 [Authorize]
 public class ArticoloController : Controller
 {
-    [Authorize(Roles = "Admin,Articolo_Read")]   // basta uno dei due privilegi
+    [Authorize(Roles = "Admin,Articolo_Read")]   // one of the two privileges is enough
     public async Task<IActionResult> Index(...)
 
     [Authorize(Roles = "Articolo_Edit")]
@@ -44,153 +60,161 @@ public class ArticoloController : Controller
 }
 ```
 
-4. Chi non ha fatto l'accesso viene mandato alla pagina di login; chi l'ha fatto ma non ha il privilegio riceve **403**.
-5. A ogni richiesta l'utente collegato e i suoi privilegi vengono riletti dal database. Un privilegio tolto smette di valere subito, anche per chi è già collegato; un utente cancellato o che ha cambiato password viene scollegato dalle altre sessioni. L'intervallo si regola con `Identity:RefreshSeconds` (0 = a ogni richiesta, costa qualche query in più per pagina).
+4. A visitor who is not signed in is sent to the login page; a signed-in user without the privilege gets **403**.
+5. At every request the signed-in user and their privileges are read again from the database. A removed privilege stops working at once, also for users who are already signed in; a user who was deleted or changed password is signed out of the other sessions. The interval is set with `Identity:RefreshSeconds` (0 = at every request, which costs a few more queries per page).
 
-Il menu mostra solo le voci permesse. Qui un utente del gruppo `Redattori`, senza le pagine di amministrazione:
+The menu shows only the allowed entries. Here a user of the `Redattori` group, without the administration pages:
 
-![Elenco degli articoli visto da un redattore](docs/img/articoli-redattore.png)
+![List of articles as an editor sees it](docs/img/articoli-redattore.png)
 
-Con il privilegio `Articolo_Edit` lo stesso utente può modificare un articolo:
+With the `Articolo_Edit` privilege the same user can edit an article:
 
-![Modifica di un articolo](docs/img/articolo-modifica.png)
+![Editing an article](docs/img/articolo-modifica.png)
 
-Ogni utente vede nel proprio profilo i gruppi a cui appartiene e i privilegi che ne derivano:
+Each user sees in their profile the groups they belong to and the privileges that follow from them:
 
-![Profilo dell'utente con gruppi e privilegi](docs/img/profilo.png)
+![User profile with groups and privileges](docs/img/profilo.png)
 
-### Proteggere un nuovo controller
+### Protecting a new controller
 
-1. Scegliere i nomi dei privilegi, ad esempio `Fattura_Read` e `Fattura_Edit`, e metterli negli attributi `[Authorize(Roles = "...")]` delle azioni.
-2. Creare gli stessi privilegi dalla pagina `RolesAdmin`.
-3. Aggiungerli a uno o più gruppi dalla pagina `GroupsAdmin`.
+1. Choose the names of the privileges, for example `Fattura_Read` and `Fattura_Edit`, and put them in the `[Authorize(Roles = "...")]` attributes of the actions.
+2. Create the same privileges from the `RolesAdmin` page.
+3. Add them to one or more groups from the `GroupsAdmin` page.
 
-## Le pagine di amministrazione
+## The administration pages
 
-Sono riservate a chi ha il privilegio `Admin`.
+They are reserved to users with the `Admin` privilege.
 
-| Privilegi | Gruppi |
+| Privileges | Groups |
 | --- | --- |
-| ![Elenco dei privilegi](docs/img/privilegi.png) | ![Elenco dei gruppi](docs/img/gruppi.png) |
+| ![List of privileges](docs/img/privilegi.png) | ![List of groups](docs/img/gruppi.png) |
 
-| Utenti | Dettaglio di un gruppo |
+| Users | Details of a group |
 | --- | --- |
-| ![Elenco degli utenti](docs/img/utenti.png) | ![Dettaglio di un gruppo con i suoi privilegi](docs/img/gruppo-dettaglio.png) |
+| ![List of users](docs/img/utenti.png) | ![Details of a group with its privileges](docs/img/gruppo-dettaglio.png) |
 
-L'utente si modifica scegliendo i gruppi a cui appartiene:
+A user is edited by choosing the groups the user belongs to:
 
-![Modifica di un utente](docs/img/utente-modifica.png)
+![Editing a user](docs/img/utente-modifica.png)
 
-Tutti gli elenchi hanno ricerca, ordinamento per colonna e paginazione (`PageSize`).
+All lists have search, sorting by column and paging (`PageSize`).
 
-Le pagine si adattano agli schermi stretti: sul telefono il menu si chiude in un pulsante.
+The pages adapt to narrow screens: on a phone the menu collapses into a button.
 
-<img src="docs/img/telefono.png" alt="Elenco dei gruppi su uno schermo stretto" width="320">
+<img src="docs/img/telefono.png" alt="List of groups on a narrow screen" width="320">
 
-## Struttura del progetto
+## Project structure
 
-| Percorso | Contenuto |
+| Path | Content |
 | --- | --- |
-| `IdentityRbacCore/Program.cs` | Configurazione: Identity, cookie, regole delle password, blocco, anti-CSRF |
-| `IdentityRbacCore/Models/` | Utente, privilegio, gruppo, articolo e modelli delle pagine |
-| `IdentityRbacCore/Data/` | `ApplicationDbContext`, migrazioni e dati iniziali (`DbInitializer`) |
-| `IdentityRbacCore/Services/ApplicationGroupManager.cs` | Tutta la logica di gruppi e privilegi |
-| `IdentityRbacCore/Services/EmailService.cs` | Invio delle email di conferma e cambio password |
-| `IdentityRbacCore/Controllers/`, `Views/` | Pagine MVC |
-| `IdentityRbacCore/wwwroot/lib/` | Bootstrap 5.3.9, jQuery 3.7.1 e validazione dei form |
-| `Test/prova_rbac.py` | Prove funzionali |
+| `IdentityRbacCore.slnx` | Solution with the single project `IdentityRbacCore` |
+| `IdentityRbacCore/Program.cs` | Configuration: Identity, cookie, password rules, lockout, anti-CSRF |
+| `IdentityRbacCore/Models/` | User, privilege, group, article and page models |
+| `IdentityRbacCore/Data/` | `ApplicationDbContext`, migrations and initial data (`DbInitializer`) |
+| `IdentityRbacCore/Services/ApplicationGroupManager.cs` | All the logic of groups and privileges |
+| `IdentityRbacCore/Services/EmailService.cs` | Sending of confirmation and password reset emails |
+| `IdentityRbacCore/Controllers/`, `Views/` | MVC pages: seven controllers (`Account`, `Manage`, `RolesAdmin`, `GroupsAdmin`, `UsersAdmin`, `Articolo`, `Home`) with their Razor views |
+| `IdentityRbacCore/wwwroot/lib/` | Bootstrap 5.3.9, jQuery 3.7.1 and form validation |
+| `IdentityRbacCore/appsettings.json` | Configuration keys (see "Configuration") |
+| `dotnet-tools.json`, `nuget.config` | The `dotnet-ef` tool for migrations; nuget.org as the only package source |
+| `docs/img/` | The screenshots of this page |
+| `Test/prova_rbac.py` | Functional tests |
 
-## Installazione
+The project file targets `net10.0` and references version 10.0.16 of `Microsoft.AspNetCore.Identity.EntityFrameworkCore` and `Microsoft.EntityFrameworkCore.SqlServer`. Comments in the code and the messages of the test script are in Italian.
 
-Servono l'SDK .NET 10 e SQL Server (anche LocalDB o Express).
+## Installation
+
+The .NET 10 SDK and SQL Server (LocalDB or Express are fine) are needed.
 
 ```
 dotnet run --project IdentityRbacCore
 ```
 
-Al primo avvio l'applicazione crea il database indicato in `ConnectionStrings:DefaultConnection` (predefinito: `(localdb)\MSSQLLocalDB`, database `IdentityRbacCore`) e inserisce:
+The site answers on `http://localhost:5055` (`Properties/launchSettings.json`).
 
-- i privilegi `Admin`, `Articolo_Create`, `Articolo_Read`, `Articolo_Edit`, `Articolo_Delete`;
-- il gruppo `SuperAdmins` con il privilegio `Admin` e il gruppo `Users` con i quattro privilegi degli articoli;
-- l'utente amministratore, nel gruppo `SuperAdmins`, se `Seed:AdminEmail` e `Seed:AdminPassword` sono configurati.
+At first start the application creates the database given in `ConnectionStrings:DefaultConnection` (default: `(localdb)\MSSQLLocalDB`, database `IdentityRbacCore`) and inserts:
 
-In sviluppo le credenziali dell'amministratore sono in `appsettings.Development.json`. In produzione non c'è nessuna password predefinita: vanno passate con le variabili d'ambiente `Seed__AdminEmail` e `Seed__AdminPassword` al primo avvio.
+- the privileges `Admin`, `Articolo_Create`, `Articolo_Read`, `Articolo_Edit`, `Articolo_Delete`;
+- the `SuperAdmins` group with the `Admin` privilege and the `Users` group with the four article privileges;
+- the administrator user, in the `SuperAdmins` group, if `Seed:AdminEmail` and `Seed:AdminPassword` are configured.
 
-| Accesso | Registrazione |
+In development the administrator credentials are in `appsettings.Development.json`. In production there is no default password: they must be passed with the environment variables `Seed__AdminEmail` and `Seed__AdminPassword` at first start.
+
+| Sign in | Registration |
 | --- | --- |
-| ![Pagina di accesso](docs/img/login.png) | ![Pagina di registrazione](docs/img/registrazione.png) |
+| ![Login page](docs/img/login.png) | ![Registration page](docs/img/registrazione.png) |
 
-### Configurazione
+### Configuration
 
-| Chiave | Significato | Predefinito |
+| Key | Meaning | Default |
 | --- | --- | --- |
-| `ConnectionStrings:DefaultConnection` | Database SQL Server | LocalDB |
-| `PageSize` | Righe per pagina negli elenchi | 5 |
-| `Identity:RefreshSeconds` | Ogni quanti secondi rileggere utente e privilegi | 0 |
-| `Seed:AdminEmail`, `Seed:AdminPassword` | Amministratore creato su un database vuoto | vuoti |
-| `Smtp:Host`, `Port`, `EnableSsl`, `UserName`, `Password`, `From` | Server di posta | vuoti |
+| `ConnectionStrings:DefaultConnection` | SQL Server database | LocalDB |
+| `PageSize` | Rows per page in the lists | 5 |
+| `Identity:RefreshSeconds` | How often, in seconds, user and privileges are read again | 0 |
+| `Seed:AdminEmail`, `Seed:AdminPassword` | Administrator created on an empty database | empty |
+| `Smtp:Host`, `Port`, `EnableSsl`, `UserName`, `Password`, `From` | Mail server | empty |
 
-### Posta
+### Mail
 
-La conferma dell'email e il cambio password inviano un link per posta. Finché `Smtp:Host` e `Smtp:From` sono vuoti non parte nessuna email. Solo nell'ambiente `Development`, e solo per le richieste fatte dal computer locale, il link compare nella pagina: serve per provare l'applicazione. La password SMTP va messa nei user-secrets o nella variabile d'ambiente `Smtp__Password`, non in `appsettings.json`.
+Email confirmation and password reset send a link by mail. As long as `Smtp:Host` and `Smtp:From` are empty no email is sent. Only in the `Development` environment, and only for requests made from the local computer, the link appears in the page: this is for trying the application. The SMTP password belongs in user-secrets or in the environment variable `Smtp__Password`, not in `appsettings.json`.
 
-### Modificare il database
+### Changing the database
 
-Le tabelle sono create dalle migrazioni di Entity Framework Core. Dopo una modifica ai modelli:
+The tables are created by Entity Framework Core migrations. After a change to the models:
 
 ```
 dotnet tool restore
-dotnet ef migrations add NomeDellaModifica --project IdentityRbacCore -o Data/Migrations
+dotnet ef migrations add NameOfTheChange --project IdentityRbacCore -o Data/Migrations
 ```
 
-La migrazione viene applicata al successivo avvio dell'applicazione.
+The migration is applied at the next start of the application.
 
-## Regole da conoscere
+## Rules to know
 
-- Password: almeno 8 caratteri con maiuscola, minuscola, cifra e simbolo.
-- Dopo 5 password sbagliate l'utente resta bloccato 5 minuti. L'amministratore iniziale ha il blocco disattivato.
-- Il privilegio `Admin` non si può rinominare né cancellare, e un amministratore non può cancellare il proprio utente.
-- Nessuna operazione su gruppi e utenti può lasciare l'applicazione senza un utente con il privilegio `Admin`: viene annullata e segnalata.
-- L'amministratore con il solo privilegio `Admin` legge gli articoli ma non li crea né li modifica: per farlo deve stare anche nel gruppo `Users`.
-- Chi si registra da solo non ha gruppi, quindi nessun privilegio, finché un amministratore non glieli assegna.
-- Tutti i form inviati con POST richiedono il token anti-CSRF.
+- Password: at least 8 characters with uppercase, lowercase, digit and symbol.
+- After 5 wrong passwords the user stays locked out for 5 minutes. The initial administrator has lockout disabled.
+- The `Admin` privilege cannot be renamed or deleted, and an administrator cannot delete their own user.
+- No operation on groups and users can leave the application without a user with the `Admin` privilege: it is rolled back and reported.
+- An administrator with only the `Admin` privilege reads the articles but does not create or edit them: to do so the administrator must also be in the `Users` group.
+- Users who register by themselves have no groups, hence no privileges, until an administrator assigns them.
+- All forms sent with POST require the anti-CSRF token.
 
-![Risposta 403 per chi non ha il privilegio](docs/img/accesso-negato.png)
+![403 response for a user without the privilege](docs/img/accesso-negato.png)
 
-## Differenze rispetto a Identity2Rbac
+## Differences from Identity2Rbac
 
 | | Identity2Rbac | IdentityRbacCore |
 | --- | --- | --- |
-| Piattaforma | ASP.NET MVC 5, .NET Framework 4.8 | ASP.NET Core MVC, .NET 10 |
-| Dati | Entity Framework 6, più un modello EDMX per `Articolo` | Entity Framework Core 10, un solo contesto con migrazioni |
-| Interfaccia | Bootstrap 3 | Bootstrap 5.3.9 |
-| Collegamenti orfani | Evitati dal codice | Impossibili: chiavi esterne con cancellazione a cascata |
-| Ultimo amministratore | Protetti solo il privilegio `Admin` e il proprio utente | Protetta ogni operazione, con transazione |
-| Amministratore iniziale | Email e password nel sorgente | Nella configurazione |
-| Accesso con Google, Facebook…, codice via email | Predisposti ma disattivati | Non presenti |
+| Platform | ASP.NET MVC 5, .NET Framework 4.8 | ASP.NET Core MVC, .NET 10 |
+| Data | Entity Framework 6, plus an EDMX model for `Articolo` | Entity Framework Core 10, a single context with migrations |
+| Interface | Bootstrap 3 | Bootstrap 5.3.9 |
+| Orphan links | Avoided by the code | Impossible: foreign keys with cascade delete |
+| Last administrator | Only the `Admin` privilege and one's own user are protected | Every operation is protected, with a transaction |
+| Initial administrator | Email and password in the source | In the configuration |
+| Sign-in with Google, Facebook…, code by email | Prepared but disabled | Not present |
 
-Indirizzi delle pagine, nomi dei campi dei form e nomi delle tabelle sono gli stessi. Il database non è compatibile: le tabelle di Identity hanno colonne diverse e gli hash delle password vanno rigenerati.
+Page addresses, form field names and table names are the same. The database is not compatible: the Identity tables have different columns and the password hashes must be generated again.
 
-## Prove
+## Tests
 
-`Test/prova_rbac.py` esegue 134 controlli contro il sito in esecuzione e verifica il risultato direttamente nel database con `sqlcmd`: accessi e 403 per ogni combinazione di privilegi, ricalcolo dei privilegi quando cambiano gruppi e utenti, cancellazioni senza righe orfane, protezione dell'ultimo amministratore, registrazione, cambio password, blocco dell'utente, protezione anti-CSRF. Crea e cancella da solo i propri dati, tutti con nome che inizia per `zz`.
+`Test/prova_rbac.py` runs 134 checks against the running site and verifies the result directly in the database with `sqlcmd`: access and 403 for every combination of privileges, recomputation of privileges when groups and users change, deletions without orphan rows, protection of the last administrator, registration, password change, user lockout, anti-CSRF protection. It creates and deletes its own data, all with names starting with `zz`.
 
 ```
-set RBAC_ADMIN_USER=<email dell'amministratore>
-set RBAC_ADMIN_PW=<password dell'amministratore>
+set RBAC_ADMIN_USER=<administrator email>
+set RBAC_ADMIN_PW=<administrator password>
 dotnet run --project IdentityRbacCore --urls http://localhost:5992
 python Test\prova_rbac.py http://localhost:5992 "(localdb)\MSSQLLocalDB" IdentityRbacCore
 ```
 
-Servono Python 3 e `sqlcmd`. Lo script modifica il database indicato: va usato solo su un database di sviluppo.
+Python 3 and `sqlcmd` are needed. The script changes the given database: it must be used only on a development database.
 
-Esito del 26 dicembre 2026, con .NET 10.0.16 e SQL Server 2019 LocalDB su un database creato da zero: 134 controlli superati su 134, ripetuti due volte. In modalità `Production` ho verificato a parte che i link di conferma e di cambio password non compaiano nella pagina.
+Result of 26 December 2026, with .NET 10.0.16 and SQL Server 2019 LocalDB on a database created from scratch: 134 checks passed out of 134, repeated twice. In `Production` mode I checked separately that the confirmation and password reset links do not appear in the page.
 
-Non provati: SQL Server in edizione completa o Express, l'invio reale delle email, la pubblicazione su IIS o dietro un proxy.
+Not tested: SQL Server in full or Express edition, actual sending of emails, publishing on IIS or behind a proxy.
 
-## Riferimenti
+## References
 
-L'idea dei gruppi sopra i role di Identity viene da questi articoli di John Atten:
+The idea of groups on top of Identity roles comes from these articles by John Atten:
 
 - [ASP.NET Identity 2.0: Implementing Group-Based Permissions Management](http://johnatten.com/2014/08/10/asp-net-identity-2-0-implementing-group-based-permissions-management/)
 - [ASP.NET Identity 2.0: Extending Identity Models and Using Integer Keys Instead of Strings](http://johnatten.com/2014/07/13/asp-net-identity-2-0-extending-identity-models-and-using-integer-keys-instead-of-strings/)
